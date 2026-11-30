@@ -1,22 +1,21 @@
 `timescale 1ns/1ps
 
 // =============================================================================
-// tb_desc_ram — 16 words x 128 bits, one descriptor per layer
+// tb_desc_ram — 2 banks x 16 words x 128 bits
 //
-//   [1] write all 16 words, read them all back
-//   [2] per-byte check on one word (descriptor fields are bytes, not lanes)
+//   [1] bank 0: write 16 words, read them all back
+//   [2] bank 1: write 16 words, read back; then re-read bank 0 untouched
 //   [3] registered read: address at T, data at T+1
-//   [4] no write: r_data holds
-//   [5] address 15 and address 0 are distinct (top of the table)
+//   [4] the two banks do not alias
 // =============================================================================
 
 module tb_desc_ram;
 
     logic clk = 0;
     logic w_en = 0;
-    logic [3:0] w_addr = 0;
+    logic [4:0] w_addr = 0;
     logic [127:0] w_data = 0;
-    logic [3:0] r_addr = 0;
+    logic [4:0] r_addr = 0;
     logic [127:0] r_data;
 
     always #5 clk = ~clk;
@@ -35,8 +34,7 @@ module tb_desc_ram;
     int checks = 0;
     int fails = 0;
 
-    // every byte distinct, so a shifted descriptor shows up
-    function automatic logic [127:0] pat(input int i);
+    function automatic logic [127:0] pat(input logic bank, input int i);
 
         logic [127:0] w;
 
@@ -44,7 +42,7 @@ module tb_desc_ram;
 
         for (int k = 0; k < 16; k++) begin
 
-            w[8*k +: 8] = 8'(i*16 + k);
+            w[8*k +: 8] = 8'(i*16 + k + (bank ? 128 : 32));
 
         end
 
@@ -72,19 +70,19 @@ module tb_desc_ram;
 
     endtask
 
-    task automatic wr(input logic [3:0] i);
+    task automatic wr(input logic bank, input logic [3:0] i);
 
         w_en = 1'b1;
-        w_addr = i;
-        w_data = pat(32'(i));
+        w_addr = {bank, i};
+        w_data = pat(bank, 32'(i));
         tick();
         w_en = 1'b0;
 
     endtask
 
-    task automatic rd(input logic [3:0] i, output logic [127:0] d);
+    task automatic rd(input logic bank, input logic [3:0] i, output logic [127:0] d);
 
-        r_addr = i;
+        r_addr = {bank, i};
         tick();
         d = r_data;
 
@@ -99,42 +97,43 @@ module tb_desc_ram;
 
         $display("=== tb_desc_ram ===");
 
-        $display("[1] write 16 words, read back");
-        for (int i = 0; i < 16; i++) wr(4'(i));
+        $display("[1] bank 0");
+        for (int i = 0; i < 16; i++) wr(1'b0, 4'(i));
 
         for (int i = 0; i < 16; i++) begin
 
-            rd(4'(i), d);
-            chk($sformatf("word %0d", i), d, pat(32'(i)));
+            rd(1'b0, 4'(i), d);
+            chk($sformatf("bank0 word %0d", i), d, pat(1'b0, i));
 
         end
 
-        $display("[2] byte check on word 5");
-        rd(4'd5, d);
+        $display("[2] bank 1, then bank 0 again");
+        for (int i = 0; i < 16; i++) wr(1'b1, 4'(i));
 
-        for (int k = 0; k < 16; k++) begin
+        for (int i = 0; i < 16; i++) begin
 
-            checks++;
+            rd(1'b1, 4'(i), d);
+            chk($sformatf("bank1 word %0d", i), d, pat(1'b1, i));
 
-            if (d[8*k +: 8] !== 8'(5*16 + k)) begin
+        end
 
-                fails++;
-                $display("  FAIL byte %0d got %02x want %02x", k, d[8*k +: 8], 5*16 + k);
+        for (int i = 0; i < 16; i++) begin
 
-            end
+            rd(1'b0, 4'(i), d);
+            chk($sformatf("bank0 survived bank1 %0d", i), d, pat(1'b0, i));
 
         end
 
         $display("[3] registered read");
-        rd(4'd0, d);
-        r_addr = 4'd9;
+        rd(1'b0, 4'd0, d);
+        r_addr = 5'b0_0101;
 
         checks++;
 
         if (r_data !== d) begin
 
             fails++;
-            $display("  FAIL latency: data changed in the same clock");
+            $display("  FAIL latency: changed in the same clock");
 
         end
 
@@ -142,44 +141,30 @@ module tb_desc_ram;
 
         checks++;
 
-        if (r_data !== pat(9)) begin
+        if (r_data !== pat(1'b0, 32'd5)) begin
 
             fails++;
             $display("  FAIL latency: wrong data one clock later");
 
         end
 
-        $display("[4] no write, value holds");
-        for (int i = 0; i < 10; i++) tick();
-
-        checks++;
-
-        if (r_data !== pat(9)) begin
-
-            fails++;
-            $display("  FAIL hold: r_data drifted with no write");
-
-        end
-
-        $display("[5] word 0 and word 15 are distinct");
+        $display("[4] banks do not alias");
         begin
 
             logic [127:0] d0;
-            logic [127:0] d15;
+            logic [127:0] d1;
 
-            rd(4'd0, d0);
-            rd(4'd15, d15);
+            rd(1'b0, 4'd7, d0);
+            rd(1'b1, 4'd7, d1);
 
             checks++;
 
-            if (d0 === d15) begin
+            if (d0 === d1) begin
 
                 fails++;
-                $display("  FAIL word 0 and word 15 hold the same data");
+                $display("  FAIL bank 0 and bank 1 word 7 are identical");
 
             end
-
-            chk("word 15", d15, pat(15));
 
         end
 

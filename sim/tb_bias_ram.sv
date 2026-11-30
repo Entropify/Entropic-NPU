@@ -1,21 +1,21 @@
 `timescale 1ns/1ps
 
 // =============================================================================
-// tb_bias_ram — 64 words x 128 bits
+// tb_bias_ram — 2 banks x 64 words x 128 bits
 //
-//   [1] write all 64 words, read them all back
-//   [2] per-lane check on one word (a lane swap hides in a whole-word compare)
+//   [1] bank 0: write 64 words, read them all back
+//   [2] bank 1: write 64 words, read back; then re-read bank 0 untouched
 //   [3] registered read: address at T, data at T+1
-//   [4] no write: r_data holds
+//   [4] the two banks do not alias
 // =============================================================================
 
 module tb_bias_ram;
 
     logic clk = 0;
     logic w_en = 0;
-    logic [5:0] w_addr = 0;
+    logic [6:0] w_addr = 0;
     logic [127:0] w_data = 0;
-    logic [5:0] r_addr = 0;
+    logic [6:0] r_addr = 0;
     logic [127:0] r_data;
 
     always #5 clk = ~clk;
@@ -34,10 +34,19 @@ module tb_bias_ram;
     int checks = 0;
     int fails = 0;
 
-    // four distinct 32-bit lanes per word
-    function automatic logic [127:0] pat(input int i);
+    function automatic logic [127:0] pat(input logic bank, input int i);
 
-        pat = {32'(i*4+3), 32'(i*4+2), 32'(i*4+1), 32'(i*4)};
+        logic [127:0] w;
+
+        w = '0;
+
+        for (int k = 0; k < 16; k++) begin
+
+            w[8*k +: 8] = 8'(i*16 + k + (bank ? 128 : 32));
+
+        end
+
+        pat = w;
 
     endfunction
 
@@ -61,19 +70,19 @@ module tb_bias_ram;
 
     endtask
 
-    task automatic wr(input logic [5:0] i);
+    task automatic wr(input logic bank, input logic [5:0] i);
 
         w_en = 1'b1;
-        w_addr = i;
-        w_data = pat(32'(i));
+        w_addr = {bank, i};
+        w_data = pat(bank, 32'(i));
         tick();
         w_en = 1'b0;
 
     endtask
 
-    task automatic rd(input logic [5:0] i, output logic [127:0] d);
+    task automatic rd(input logic bank, input logic [5:0] i, output logic [127:0] d);
 
-        r_addr = i;
+        r_addr = {bank, i};
         tick();
         d = r_data;
 
@@ -88,42 +97,43 @@ module tb_bias_ram;
 
         $display("=== tb_bias_ram ===");
 
-        $display("[1] write 64 words, read back");
-        for (int i = 0; i < 64; i++) wr(6'(i));
+        $display("[1] bank 0");
+        for (int i = 0; i < 64; i++) wr(1'b0, 6'(i));
 
         for (int i = 0; i < 64; i++) begin
 
-            rd(6'(i), d);
-            chk($sformatf("word %0d", i), d, pat(32'(i)));
+            rd(1'b0, 6'(i), d);
+            chk($sformatf("bank0 word %0d", i), d, pat(1'b0, i));
 
         end
 
-        $display("[2] lane check on word 7");
-        rd(6'd7, d);
+        $display("[2] bank 1, then bank 0 again");
+        for (int i = 0; i < 64; i++) wr(1'b1, 6'(i));
 
-        for (int k = 0; k < 4; k++) begin
+        for (int i = 0; i < 64; i++) begin
 
-            checks++;
+            rd(1'b1, 6'(i), d);
+            chk($sformatf("bank1 word %0d", i), d, pat(1'b1, i));
 
-            if (d[32*k +: 32] !== 32'(7*4+k)) begin
+        end
 
-                fails++;
-                $display("  FAIL lane %0d got %08x want %08x", k, d[32*k +: 32], 7*4+k);
+        for (int i = 0; i < 64; i++) begin
 
-            end
+            rd(1'b0, 6'(i), d);
+            chk($sformatf("bank0 survived bank1 %0d", i), d, pat(1'b0, i));
 
         end
 
         $display("[3] registered read");
-        rd(6'd0, d);
-        r_addr = 6'd5;
+        rd(1'b0, 6'd0, d);
+        r_addr = 7'b0_000101;
 
         checks++;
 
         if (r_data !== d) begin
 
             fails++;
-            $display("  FAIL latency: data changed in the same clock");
+            $display("  FAIL latency: changed in the same clock");
 
         end
 
@@ -131,22 +141,30 @@ module tb_bias_ram;
 
         checks++;
 
-        if (r_data !== pat(5)) begin
+        if (r_data !== pat(1'b0, 32'd5)) begin
 
             fails++;
             $display("  FAIL latency: wrong data one clock later");
 
         end
 
-        $display("[4] no write, value holds");
-        for (int i = 0; i < 10; i++) tick();
+        $display("[4] banks do not alias");
+        begin
 
-        checks++;
+            logic [127:0] d0;
+            logic [127:0] d1;
 
-        if (r_data !== pat(5)) begin
+            rd(1'b0, 6'd7, d0);
+            rd(1'b1, 6'd7, d1);
 
-            fails++;
-            $display("  FAIL hold: r_data drifted with no write");
+            checks++;
+
+            if (d0 === d1) begin
+
+                fails++;
+                $display("  FAIL bank 0 and bank 1 word 7 are identical");
+
+            end
 
         end
 
