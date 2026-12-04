@@ -1,6 +1,6 @@
 # Entropic-NPU
 
-Hand-written RTL for a 50×50 handwritten-digit CNN. Weights stream in over UART
+Hand-written RTL for a 50×50 CNN. Weights stream in over UART
 at runtime, so one bitstream runs any model that fits the format.
 
 ## Status
