@@ -182,7 +182,40 @@ module model_loader (
                    (desc_reserved == 16'd0);
 
 
-   
+    // crc and reply helpers
+
+    assign crc_data = rx_data;
+    assign crc_init = (state == HEADER) && (header_byte_count == 5'd23) && header_ok;
+    assign crc_valid = rx_valid && ((state == DESC) || (state == WEIGHT) || (state == BIAS));
+
+    wire [3:0] reply_length = (err == 4'd0) ? 4'd3 : 4'd5;
+
+    function automatic logic [7:0] reply_char(input logic [3:0] code, input logic [3:0] index);
+
+        if (code == 4'd0) begin
+
+            case (index)
+                4'd0: reply_char = 8'h4F;  // 'O'
+                4'd1: reply_char = 8'h4B; // 'K'
+                default: reply_char = 8'h0A;   // newline
+            endcase
+
+        end else begin
+
+            case (index)
+                4'd0: reply_char = 8'h45; // 'E'
+                4'd1: reply_char = 8'h52;   // 'R'
+                4'd2: reply_char = 8'h52;   // 'R'
+                4'd3: reply_char = 8'h30 + {4'd0, code}; //h30 is ASCII 0, adding n value to ASCII 0 gives ASCII n, ts lowk smart icl >:)
+                default: reply_char = 8'h0A;   // newline
+            endcase
+
+        end
+
+    endfunction
+
+
+    
 
 endmodule
 
