@@ -20,7 +20,7 @@ module crc32 (
         );
 
         logic [31:0] t;
-        t = c ^ 32'(b);                     // xor the byte into the low 8 bits
+        t = c ^ 32'(b);    // xor the byte into the low 8 bits
 
         for (int i = 0; i < 8; i++)
 

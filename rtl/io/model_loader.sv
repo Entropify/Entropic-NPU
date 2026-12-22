@@ -207,7 +207,7 @@ module model_loader (
                 4'd1: reply_char = 8'h52;   // 'R'
                 4'd2: reply_char = 8'h52;   // 'R'
                 4'd3: reply_char = 8'h30 + {4'd0, code}; //h30 is ASCII 0, adding n value to ASCII 0 gives ASCII n, ts lowk smart icl >:)
-                default: reply_char = 8'h0A;   // newline
+                default: reply_char = 8'h0A; // newline \n
             endcase
 
         end
@@ -215,7 +215,317 @@ module model_loader (
     endfunction
 
 
-    
+    // state machine
+
+    always_ff @(posedge clk, posedge rst) begin
+
+        if (rst) begin
+
+            state <= MAGIC_A;
+            header_byte_count <= 5'd0;
+            header_bytes <= 192'd0;
+            byte_in_unit <= 6'd0;
+            descriptor_index <= 4'd0;
+            weight_beat_index <= 7'd0;
+            bias_word_index <= 6'd0;
+            assembly_word <= 288'd0;
+            previous_output_width <= 8'd0;
+            previous_output_height <= 8'd0;
+            previous_output_channels <= 8'd0;
+            weight_beats_so_far <= 16'd0;
+            bias_words_so_far <= 16'd0;
+            reply_index <= 4'd0;
+            bank <= 1'b0;
+            err <= 4'd0;
+            tx_send <= 1'b0;
+            tx_data <= 8'd0;
+            d_en <= 1'b0;
+            d_addr <= 5'd0;
+            d_data <= 128'd0;
+            w_en <= 1'b0;
+            w_addr <= 8'd0;
+            w_data <= 288'd0;
+            b_en <= 1'b0;
+            b_addr <= 7'd0;
+            b_data <= 128'd0;
+
+        end else begin
+
+            d_en <= 1'b0;
+            w_en <= 1'b0;
+            b_en <= 1'b0;
+            tx_send <= 1'b0;
+
+            if (state == REPLY) begin
+
+                if (!tx_busy) begin
+
+                    if (reply_index == reply_length) begin
+
+                        state <= MAGIC_A;
+                        reply_index <= 4'd0;
+
+                    end else begin
+
+                        tx_data <= reply_char(err, reply_index);
+                        tx_send <= 1'b1;
+                        reply_index <= reply_index + 4'd1;
+
+                    end
+
+                end
+
+            end else if (rx_valid) begin
+
+                case (state)
+
+                    MAGIC_A: begin
+
+                        if (rx_data == 8'hAA) state <= MAGIC_B;
+
+                    end
+
+                    MAGIC_B: begin
+
+                        if (rx_data == 8'h55) begin
+
+                            if (infer_busy) begin
+
+                                err <= 4'd9;
+                                state <= REPLY;
+
+                            end else begin
+
+                                header_byte_count <= 5'd0;
+                                err <= 4'd0;
+                                state <= HEADER;   //magic accepted :)
+
+                            end
+
+                        end else if (rx_data != 8'hAA) begin
+
+                            state <= MAGIC_A;
+
+                        end
+
+                    end
+
+                    HEADER: begin
+
+                        header_bytes[8*header_byte_count +: 8] <= rx_data;
+                        header_byte_count <= header_byte_count + 5'd1;
+
+                        if (header_byte_count == 5'd23) begin
+
+                            if (!header_magic_ok) begin
+
+                                err <= 4'd1;
+                                state <= REPLY;
+
+                            end else if (!header_version_ok) begin
+
+                                err <= 4'd2;
+                                state <= REPLY;
+
+                            end else if (!header_ranges_ok) begin
+
+                                err <= 4'd5;
+                                state <= REPLY;
+
+                            end else if (!header_payload_ok) begin
+
+                                err <= 4'd3;
+                                state <= REPLY;
+
+                            end else begin
+
+                                byte_in_unit <= 6'd0;
+                                descriptor_index <= 4'd0;
+                                weight_beat_index <= 7'd0;
+                                bias_word_index <= 6'd0;
+                                weight_beats_so_far <= 16'd0;
+                                bias_words_so_far <= 16'd0;
+                                previous_output_width <= header_in_w[7:0];
+                                previous_output_height <= header_in_h[7:0];
+                                previous_output_channels <= 8'd1;   //first layer is always one channel (the 50x50 greyscale)
+                                state <= DESC;
+
+                            end
+
+                        end
+
+                    end
+
+                    DESC: begin
+
+                        assembly_word[8*byte_in_unit +: 8] <= rx_data;
+
+                        if (byte_in_unit != 6'd15) begin
+
+                            byte_in_unit <= byte_in_unit + 6'd1;
+
+                        end else if (!desc_ok) begin
+
+                            err <= 4'd5;
+                            state <= REPLY;
+
+                        end else begin
+
+                            d_en <= 1'b1;
+                            d_addr <= {~bank, descriptor_index};
+                            d_data <= descriptor_word;
+
+                            byte_in_unit <= 6'd0;
+                            previous_output_width <= desc_w_out;
+                            previous_output_height <= desc_h_out;
+                            previous_output_channels <= desc_out_ch;
+                            weight_beats_so_far <= weight_beats_so_far + desc_beats;
+                            bias_words_so_far <= bias_words_so_far + desc_words;
+
+                            if (5'd1 + {1'b0, descriptor_index} == header_layers[4:0]) begin
+
+                                if ((weight_beats_so_far + desc_beats) != header_beats ||
+                                    (bias_words_so_far + desc_words) != header_words) begin
+
+                                    err <= 4'd6;
+                                    state <= REPLY;
+
+                                end else if (header_beats != 16'd0) begin
+
+                                    state <= WEIGHT;
+
+                                end else if (header_words != 16'd0) begin
+
+                                    state <= BIAS;
+
+                                end else begin
+
+                                    state <= END_A;
+
+                                end
+
+                            end else begin
+
+                                descriptor_index <= descriptor_index + 4'd1;
+
+                            end
+
+                        end
+
+                    end
+
+                    WEIGHT: begin
+
+                        assembly_word[8*byte_in_unit +: 8] <= rx_data;
+
+                        if (byte_in_unit != 6'd35) begin
+
+                            byte_in_unit <= byte_in_unit + 6'd1;
+
+                        end else begin
+
+                            w_en <= 1'b1;
+                            w_addr <= {~bank, weight_beat_index};
+                            w_data <= {rx_data, assembly_word[279:0]};
+
+                            byte_in_unit <= 6'd0;
+
+                            if (8'd1 + {1'b0, weight_beat_index} == header_beats[7:0]) begin
+
+                                if (header_words != 16'd0) state <= BIAS;
+                                else state <= END_A;
+
+                            end else begin
+
+                                weight_beat_index <= weight_beat_index + 7'd1;
+
+                            end
+
+                        end
+
+                    end
+
+                    BIAS: begin
+
+                        assembly_word[8*byte_in_unit +: 8] <= rx_data;
+
+                        if (byte_in_unit != 6'd15) begin
+
+                            byte_in_unit <= byte_in_unit + 6'd1;
+
+                        end else begin
+
+                            b_en <= 1'b1;
+                            b_addr <= {~bank, bias_word_index};
+                            b_data <= {rx_data, assembly_word[119:0]};
+
+                            byte_in_unit <= 6'd0;
+
+                            if (7'd1 + {1'b0, bias_word_index} == header_words[6:0]) begin
+
+                                state <= END_A;
+
+                            end else begin
+
+                                bias_word_index <= bias_word_index + 6'd1;
+
+                            end
+
+                        end
+
+                    end
+
+                    END_A: begin
+
+                        if (rx_data == 8'h5A) begin
+
+                            state <= END_B;
+
+                        end else begin
+
+                            err <= 4'd7;
+                            state <= REPLY;
+
+                        end
+
+                    end
+
+                    END_B: begin
+
+                        if (rx_data != 8'hA5) begin
+
+                            err <= 4'd7;
+
+                        end else if (crc_in != header_crc) begin
+
+                            err <= 4'd4;
+
+                        end else begin
+
+                            err <= 4'd0;
+                            bank <= ~bank;
+
+                        end
+
+                        state <= REPLY;
+
+                    end
+
+                    REPLY: begin
+
+                        state <= MAGIC_A;
+
+                    end
+
+                    default: state <= MAGIC_A;
+
+                endcase
+
+            end
+
+        end
+
+    end
 
 endmodule
 
