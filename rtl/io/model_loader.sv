@@ -2,7 +2,7 @@
 `timescale 1ns/1ps
 
 
-// model_loader — turns the UART byte stream into a loaded model
+// turns the UART byte stream into a loaded model
 //
 // Frame layout, in the order the bytes arrive:
 //
@@ -258,7 +258,9 @@ module model_loader (
 
             if (state == REPLY) begin
 
-                if (!tx_busy) begin
+                // !tx_send: tx_busy lags one clock behind an accepted send, so
+                // the previous send must also block a new one this clock
+                if (!tx_busy && !tx_send) begin
 
                     if (reply_index == reply_length) begin
 
