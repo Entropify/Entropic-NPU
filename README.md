@@ -1,6 +1,6 @@
 # Entropic-NPU
 
-CNN NPU with model and input data streamed in over UART at runtime, so one bitstream runs any model.
+CNN NPU with model and input data streamed in over UART at runtime, allowing for reprogrammability without resynthesis.
 
 ## Status
 
