@@ -5,7 +5,7 @@ at runtime, so one bitstream runs any model that fits the format.
 
 ## Status
 
-**17 of 19 RTL files written. All 17 have testbenches — 113,189 checks passing. 2 left to write: `npu_top` and `basys3_top`.**
+**17 of 19 RTL files written. All 17 have testbenches — 113,189 checks passing. `npu_top` has its port list (stage 1); `basys3_top` is still empty.**
 
 ---
 
@@ -35,10 +35,41 @@ at runtime, so one bitstream runs any model that fits the format.
 - [x] `model_loader.sv` — frame parser + validation + atomic bank swap
 - [x] `img_loader.sv` — IMG1 frame parser, writes the 50×50 map into featmap bank 0
 
-## Top level (0/2)
+## Top level (0 of 2 done, npu_top sketched)
 
-- [ ] `npu_top.sv` — descriptor sequencer (empty file)
+- [ ] `npu_top.sv` — descriptor sequencer (port list only, logic next)
 - [ ] `basys3_top.sv` — pins, PLL, 7-seg (empty file)
+
+---
+
+## Frames on the UART (format v1)
+
+| frame | direction | layout | size |
+|---|---|---|---:|
+| model | host → chip | `AA 55` · 24-B header · 16-B descriptors · 36-B weight beats · 16-B bias words · `5A A5` | 1,708 B (digits) |
+| image | host → chip | `"IMG1"` · w:u16 · h:u16 · pixels (w·h) · crc32:u32 | 2,512 B (50×50) |
+| result | chip → host | `"RSLT"` · class · … | 20 B (planned, not built) |
+
+- **model** — CRC-32 over the 1,680 payload bytes; `model_loader` writes the *idle* bank and flips `bank`
+  only after every check passes. Replies `OK\n` or `ERRn\n` (codes 1..9).
+- **image** — CRC-32 over the pixel bytes; `img_loader` writes `featmap_bram` bank 0, one word
+  `{24'd0, pixel}` per byte at address = pixel index (2,500 words out of the bank's 5,120), then pulses `img_done`.
+  No UART reply — the result frame is the answer.
+- **both parsers share `uart_rx`** — `img_loader.busy` masks `model_loader.rx_valid` while an image
+  frame is on the wire (a stray `AA 55` in the pixels would otherwise start a fake model frame).
+
+Typical session: model frame → `OK`; image frame → `img_done` → `npu_top` runs → result.
+Then repeat the image step for the next digit (no re-load).
+
+### Contract changes since v1 of the plan
+
+- `model_loader` exports `n_layers[7:0]` and `n_classes[7:0]` (latched when the header is accepted,
+  reset 0, held across a rejected header) — the sequencer's loop bound and `argmax`'s mask.
+- `model_loader` reply handshake gates on `!tx_busy && !tx_send`: `tx_busy` lags one clock behind an
+  accepted send, so checking `!tx_busy` alone dropped every odd reply character.
+- `img_loader` is a separate block with its own `crc32` instance inside; `err` = 1 dims / 2 CRC /
+  3 busy; `busy = state != IDLE`.
+- The image always lands in `featmap_bram` **bank 0**; `npu_top` resets its source bank to 0 on `start`.
 
 ---
 
