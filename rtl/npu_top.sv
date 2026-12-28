@@ -2,8 +2,7 @@
 `timescale 1ns/1ps
 
 
-// npu_top — the descriptor sequencer
-//
+//top level descriptor sequencer
 // Reads the layer list the model_loader wrote (desc_ram[bank][layer]) and
 // runs every layer in order, then argmax. States are per KIND (0 conv,
 // 1 pool, 2 fc, 3 gap), never per layer.
@@ -31,7 +30,9 @@
 //   * desc / weight / bias / featmap reads are registered: an address
 //     presented this clock is valid on the data port one clock later.
 
+
 module npu_top (
+    
     input wire logic clk,
     input wire logic rst,
 
@@ -68,6 +69,7 @@ module npu_top (
     output logic feat_w_en,
     output logic [13:0] feat_w_addr,
     output logic [31:0] feat_w_data
+
 );
 
     
