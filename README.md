@@ -5,7 +5,7 @@ at runtime, so one bitstream runs any model that fits the format.
 
 ## Status
 
-**16 of 18 RTL files written. All 16 have testbenches — 108,130 checks passing. 2 left to write: `npu_top` and `basys3_top`.**
+**17 of 19 RTL files written. All 17 have testbenches — 113,189 checks passing. 2 left to write: `npu_top` and `basys3_top`.**
 
 ---
 
@@ -27,12 +27,13 @@ at runtime, so one bitstream runs any model that fits the format.
 - [x] `desc_ram.sv` — 2 banks × 16 descriptors × 128 bits
 - [x] `bias_ram.sv` — 2 banks × 64 words × 128 bits
 
-## IO (4/4)
+## IO (5/5)
 
 - [x] `uart_rx.sv` — 8N1, 115200 baud @ 100 MHz, glitch and framing rejection
 - [x] `uart_tx.sv` — 8N1 transmitter, `busy` handshake
 - [x] `crc32.sv` — reflected CRC-32, one byte per clock
 - [x] `model_loader.sv` — frame parser + validation + atomic bank swap
+- [x] `img_loader.sv` — IMG1 frame parser, writes the 50×50 map into featmap bank 0
 
 ## Top level (0/2)
 
@@ -63,6 +64,7 @@ Every module is simulated with Verilator 5.032
 | `desc_ram` | `tb_desc_ram` | 51 | pass |
 | `bias_ram` | `tb_bias_ram` | 195 | pass |
 | `model_loader` | `tb_model_loader` | 194 | pass |
+| `img_loader` | `tb_img_loader` | 5,059 | pass |
 
 All RTL modules are `-Wall` clean under `verilator --lint-only`.
 

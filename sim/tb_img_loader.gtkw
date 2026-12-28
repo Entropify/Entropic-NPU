@@ -1,0 +1,47 @@
+[*]
+[*] GTKWave Analyzer v3.3.126 (w)1999-2026 BSI
+[*] Sat Dec 27 23:25:00 2026
+[*]
+[dumpfile] "/mnt/x/Entropic-NPU/sim/tb_img_loader.vcd"
+[dumpfile_mtime] "Sat Dec 27 23:23:00 2026"
+[dumpfile_size] 638978
+[savefile] "/mnt/x/Entropic-NPU/sim/tb_img_loader.gtkw"
+[timestart] 0
+[size] 1800 950
+[pos] -1 -1
+*0.000000 28000000 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[sst_width] 230
+[signals_width] 420
+[sst_expanded] 1
+[sst_vpaned_height] 260
+@28
+tb_img_loader.clk
+tb_img_loader.rst
+@200
+-[group] "host bytes"
+@28
+tb_img_loader.rx_valid
+@24
+tb_img_loader.rx_data[7:0]
+@200
+-[group] "fsm state (0=IDLE 1=MAGIC_M 2=MAGIC_G 3=MAGIC_1 4=W_LOW 5=W_HIGH 6=H_LOW 7=H_HIGH 8=PIXELS 9..12=CRC)"
+@24
+tb_img_loader.dut.state[3:0]
+tb_img_loader.dut.pixel_index[11:0]
+tb_img_loader.dut.pixel_total[11:0]
+@200
+-[group] "write bus"
+@28
+tb_img_loader.w_en
+@24
+tb_img_loader.w_addr[13:0]
+tb_img_loader.w_data[31:0]
+@200
+-[group] "outcome"
+@28
+tb_img_loader.img_done
+tb_img_loader.busy
+tb_img_loader.infer_busy
+@24
+tb_img_loader.err[3:0]
+tb_img_loader.dut.crc_unit.crc[31:0]
