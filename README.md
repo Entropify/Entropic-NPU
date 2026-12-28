@@ -5,7 +5,7 @@ at runtime, so one bitstream runs any model that fits the format.
 
 ## Status
 
-**15 of 17 RTL modules written. 15 have testbenches. 3 modules left to verify or write.**
+**16 of 18 RTL files written. All 16 have testbenches — 108,124 checks passing. 2 left to write: `npu_top` and `basys3_top`.**
 
 ---
 
@@ -60,9 +60,9 @@ Every module is simulated with Verilator 5.032
 | `uart_rx` | `tb_uart_rx` | 16 | pass |
 | `uart_tx` | `tb_uart_tx` | 17 | pass |
 | `crc32` | `tb_crc32` | 12 | pass |
-| `desc_ram` | `tb_desc_ram` | ~52 | **written, not re-run since the two-bank change** |
-| `bias_ram` | `tb_bias_ram` | ~196 | **written, not re-run since the two-bank change** |
-| `model_loader` | — | — | **no testbench yet** |
+| `desc_ram` | `tb_desc_ram` | 51 | pass |
+| `bias_ram` | `tb_bias_ram` | 195 | pass |
+| `model_loader` | `tb_model_loader` | 188 | pass |
 
 All RTL modules are `-Wall` clean under `verilator --lint-only`.
 
@@ -77,9 +77,6 @@ All RTL modules are `-Wall` clean under `verilator --lint-only`.
 
 ### Verification
 
-- [ ] `tb_model_loader` — good frame, bad magic, wrong length, CRC mismatch,
-      truncated frame, oversized model, load-while-busy
-- [ ] `tb_desc_ram` / `tb_bias_ram` re-run after adding bank bits
 - [ ] Full-network simulation: frame in over UART → digit out
 
 ### Synthesis
@@ -99,4 +96,4 @@ All RTL modules are `-Wall` clean under `verilator --lint-only`.
 ### Documentation
 
 - [ ] `docs/DECISIONS.md` — ADR-007 (ping-pong banks, packed addressing)
-- [ ] `docs/DECISIONS.md` — ADR-008 (all three memories banked, one flip
+- [ ] `docs/DECISIONS.md` — ADR-008 (all three memories banked, one flip)
