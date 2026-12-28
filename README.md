@@ -5,7 +5,7 @@ at runtime, so one bitstream runs any model that fits the format.
 
 ## Status
 
-**16 of 18 RTL files written. All 16 have testbenches — 108,124 checks passing. 2 left to write: `npu_top` and `basys3_top`.**
+**16 of 18 RTL files written. All 16 have testbenches — 108,130 checks passing. 2 left to write: `npu_top` and `basys3_top`.**
 
 ---
 
@@ -62,7 +62,7 @@ Every module is simulated with Verilator 5.032
 | `crc32` | `tb_crc32` | 12 | pass |
 | `desc_ram` | `tb_desc_ram` | 51 | pass |
 | `bias_ram` | `tb_bias_ram` | 195 | pass |
-| `model_loader` | `tb_model_loader` | 188 | pass |
+| `model_loader` | `tb_model_loader` | 194 | pass |
 
 All RTL modules are `-Wall` clean under `verilator --lint-only`.
 

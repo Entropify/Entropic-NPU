@@ -86,6 +86,8 @@ module tb_model_loader;
     logic       bank;
     logic       infer_busy = 1'b0;
     logic [3:0] err;
+    logic [7:0] n_layers;
+    logic [7:0] n_classes;
 
     // ---- the two things the bench wires up itself ------------------------
 
@@ -112,7 +114,9 @@ module tb_model_loader;
         .b_data     (b_data),
         .bank       (bank),
         .infer_busy (infer_busy),
-        .err        (err)
+        .err        (err),
+        .n_layers   (n_layers),
+        .n_classes  (n_classes)
     );
 
     crc32 crc_block (
@@ -422,6 +426,8 @@ module tb_model_loader;
         $display("[1] reset state");
         check_bank(1'b0, "reset bank");
         check_err(4'd0, "reset err");
+        check_int(n_layers, 0, "reset n_layers");
+        check_int(n_classes, 0, "reset n_classes");
         check_writes(0, 0, 0, "reset: no writes");
         checks++;
         if (reply_q.size() != 0) begin
@@ -439,6 +445,8 @@ module tb_model_loader;
         expect_reply("OK\n", "good frame");
         check_bank(1'b1, "bank after good frame");
         check_err(4'd0, "err after good frame");
+        check_int(n_layers, 1, "good frame n_layers");
+        check_int(n_classes, 1, "good frame n_classes");
         check_writes(1, 1, 1, "good frame writes");
         check_int(n_crc_init - ci0, 1, "crc_init pulses (good frame)");
         check_int(n_crc_valid - cv0, 68, "crc_valid pulses (good frame)");
@@ -524,6 +532,7 @@ module tb_model_loader;
         $display("[4] bad magic -> ERR1, nothing written");
         build_good_frame();
         frame[2] = 8'h4F;
+        frame[2 + 6] = 8'd2;   // a rejected header must not latch n_classes = 2
         clear_captures();
         ci0 = n_crc_init;
         send_frame(26);
@@ -532,6 +541,8 @@ module tb_model_loader;
         check_bank(1'b0, "bank unchanged (bad magic)");
         check_writes(0, 0, 0, "bad magic writes");
         check_int(n_crc_init - ci0, 0, "crc_init must not fire on bad header");
+        check_int(n_layers, 1, "bad header keeps previous n_layers");
+        check_int(n_classes, 1, "bad header keeps previous n_classes");
 
         // ------------------------------------------------------------------
         $display("[5] bad version -> ERR2");

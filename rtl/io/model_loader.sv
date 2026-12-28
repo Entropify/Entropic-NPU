@@ -26,6 +26,9 @@
 //   * w_addr[7] is the weight bank: 1 = load into the idle bank.
 //   * err holds the first failure code (1..9) until the next frame starts.
 //   * bank is the LIVE model: 0 or 1.
+//   * n_layers / n_classes hold the counts of the last accepted header.
+//     They are latched when the header is accepted and keep the previous
+//     model's values if a later frame fails.
 
 module model_loader (
     input wire logic clk,
@@ -64,7 +67,9 @@ module model_loader (
     // to npu_top
     output logic bank,
     input wire logic infer_busy,
-    output logic [3:0] err
+    output logic [3:0] err,
+    output logic [7:0] n_layers,
+    output logic [7:0] n_classes
 );
 
     typedef enum logic [3:0] {
@@ -237,6 +242,8 @@ module model_loader (
             reply_index <= 4'd0;
             bank <= 1'b0;
             err <= 4'd0;
+            n_layers <= 8'd0;
+            n_classes <= 8'd0;
             tx_send <= 1'b0;
             tx_data <= 8'd0;
             d_en <= 1'b0;
@@ -350,6 +357,8 @@ module model_loader (
                                 previous_output_width <= header_in_w[7:0];
                                 previous_output_height <= header_in_h[7:0];
                                 previous_output_channels <= 8'd1;   //first layer is always one channel (the 50x50 greyscale)
+                                n_layers <= header_layers;
+                                n_classes <= header_classes;
                                 state <= DESC;
 
                             end
