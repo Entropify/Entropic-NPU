@@ -1,6 +1,6 @@
 # Entropic-NPU
 
-CNN NPU wutg weights streamed in over UART at runtime, allowing one bitstream to run any model that fits the format.
+CNN NPU with weights streamed in over UART at runtime, allowing one bitstream to run any model that fits the format.
 
 ## Status
 
