@@ -7,21 +7,21 @@
 
 memory structure cus im dumb
 
-                 col 0   col 1   col 2   ...   col 23
-group 0 (ch 0-3)   1 word  1 word  1 word      1 word     <- 24 words
-group 1 (ch 4-7)   1 word  1 word  1 word      1 word     <- 24 words
-group 2 (ch 8-11)  1 word  1 word  1 word      1 word     <- 24 words
-group 3 (ch12-15)  1 word  1 word  1 word      1 word     <- 24 words
+                 col 0   col 1   col 2   ...   col 63
+group 0 (ch 0-3)   1 word  1 word  1 word      1 word     <- 64 words
+group 1 (ch 4-7)   1 word  1 word  1 word      1 word     <- 64 words
+group 2 (ch 8-11)  1 word  1 word  1 word      1 word     <- 64 words
+group 3 (ch12-15)  1 word  1 word  1 word      1 word     <- 64 words
                    └───── 4 words per column ─────┘
-                                × 24 columns
-                                 = 96 words
+                                × 64 columns
+                                 = 256 words
 
 
 */
 
 
 module line_buffer #(
-    parameter int WMAX = 50
+    parameter int WMAX = 64
 )
 (
 
@@ -30,7 +30,7 @@ module line_buffer #(
 
     input wire logic sweep,
 
-    input wire logic [5:0] W_run,  //map width this layer from descriptor
+    input wire logic [6:0] W_run,  //map width this layer from descriptor
     input wire logic map_start,
 
     input wire logic valid_in,

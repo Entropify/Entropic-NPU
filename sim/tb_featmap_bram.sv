@@ -10,21 +10,21 @@
 //   * a read that sees the just-written word -> read-first check fails
 //   * an off-by-one at a bank boundary -> word DEPTH-1 / word 0 collide
 //   * a byte lane mixed up             -> section [6] checks every byte of a
-//                                         full 48x48x8 map through the packed
+//                                         full 62x62x8 map through the packed
 //                                         (row, col, group) address scheme
 //
 // Sections
-//   [1] bank 0: 5120 words written, all read back
-//   [2] bank 1: 5120 words written, all read back; bank 0 re-read untouched
+//   [1] bank 0: 8192 words written, all read back
+//   [2] bank 1: 8192 words written, all read back; bank 0 re-read untouched
 //   [3] read latency is exactly one clock
 //   [4] read-first: same-cycle read of the written address returns OLD data
-//   [5] boundaries: word 0 and word 5119 of both banks
-//   [6] full conv1-shaped map (48x48, 2 groups = 4608 words) via packed address
+//   [5] boundaries: word 0 and word 8191 of both banks
+//   [6] full conv1-shaped map (62x62, 2 groups = 7688 words) via packed address
 // =============================================================================
 
 module tb_featmap_bram;
 
-    localparam int DEPTH = 5120;
+    localparam int DEPTH = 8192;
 
     logic        clk    = 0;
     logic        w_en   = 0;
@@ -81,9 +81,9 @@ module tb_featmap_bram;
     endfunction
 
     // ---- full-map addressing scheme under test ----------------------------
-    localparam int MAPW = 48;          // conv1 output width
+    localparam int MAPW = 62;          // conv1 output width
     localparam int GRPS = 2;           // 8 channels / 4 per word
-    localparam int RSTR = MAPW * GRPS; // 96 words per row
+    localparam int RSTR = MAPW * GRPS; // 124 words per row
 
     function automatic logic [7:0] aval(input int row, input int col, input int ch);
         aval = 8'((3*col + 17*row + 59*ch) & 255);
@@ -165,10 +165,10 @@ module tb_featmap_bram;
         rd(1'b1, DEPTH-1, got); chk("bank1 word DEPTH-1", got, pat(1'b1, DEPTH-1));
 
         // ------------------------------------------------------------------
-        // conv1's output map: 48 x 48, 8 channels -> 2 groups -> 4608 words.
-        // Written and read back through row*96 + col*2 + group, and every one
+        // conv1's output map: 62 x 62, 8 channels -> 2 groups -> 7688 words.
+        // Written and read back through row*124 + col*2 + group, and every one
         // of the 4 bytes in every word is checked against the source formula.
-        $display("[6] full map 48x48x8 through packed (row, col, group) addressing");
+        $display("[6] full map 62x62x8 through packed (row, col, group) addressing");
         for (int row = 0; row < MAPW; row++)
             for (int col = 0; col < MAPW; col++)
                 for (int g = 0; g < GRPS; g++) begin
@@ -177,7 +177,7 @@ module tb_featmap_bram;
                     wr(1'b1, map_word(row, col, g), wd);
                 end
 
-        chk("map fits in one bank", 32'(MAPW*RSTR), 32'd4608);
+        chk("map fits in one bank", 32'(MAPW*RSTR), 32'd7688);
 
         for (int row = 0; row < MAPW; row++)
             for (int col = 0; col < MAPW; col++)
@@ -199,7 +199,7 @@ module tb_featmap_bram;
         $display("");
         $display("checks: %0d   failures: %0d", checks, fails);
 
-        if (checks < 33000) $fatal(1, "only %0d checks ran — a loop exited early", checks);
+        if (checks < 55300) $fatal(1, "only %0d checks ran — a loop exited early", checks);
         if (fails != 0)     $fatal(1, "%0d failures", fails);
 
         $display("RESULT: ALL PASS");

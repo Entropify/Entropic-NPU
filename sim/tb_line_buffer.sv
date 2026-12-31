@@ -27,13 +27,13 @@
 
 module tb_line_buffer;
 
-    localparam int WM   = 24;    // instance WMAX
+    localparam int WM   = 64;    // instance WMAX
     localparam int CH   = 8;     // channels in the test map (2 groups)
     localparam int ROWS = 24;    // map height fed
 
     logic clk = 0, rst = 1;
     logic map_start = 0, valid_in = 0, advance = 0, sweep = 0;
-    logic [5:0] W_run;
+    logic [6:0] W_run;
     logic [1:0] g;
     logic [7:0] din0, din1, din2, din3;
     logic [3:0] ch_sel;
@@ -113,7 +113,7 @@ module tb_line_buffer;
     // feed + sweep one complete W-wide, ROWS-tall map and check every window
     task run_map(input int W);
         begin
-            W_run = 6'(W);
+            W_run = 7'(W);
             map_start = 1; tick(); map_start = 0;
             for (int y = 0; y < ROWS; y++) begin
                 for (int x = 0; x < W; x++) begin
@@ -224,6 +224,23 @@ module tb_line_buffer;
             $display("      FAIL  first window moved (x=%0d,y=%0d)", first_x, first_y);
         end else $display("      pass  warm-up unchanged");
 
+        //  [5] the new ceiling: W_run = 64 
+        $display("\n[5] same instance, W_run = 64 (the 64x64 input's conv1 width)");
+        win_count = 0; first_x = -1; first_y = -1;
+        run_map(64);
+        $display("      windows checked: %0d (expected %0d)", win_count, 62*22*CH);
+        checks = checks + 1;
+        if (win_count !== 62*22*CH) begin
+            fails = fails + 1;
+            $display("      FAIL  window count %0d, wanted %0d", win_count, 62*22*CH);
+        end else $display("      pass  window count exact at W_run = 64");
+
+        checks = checks + 1;
+        if (first_x !== 2 || first_y !== 2) begin
+            fails = fails + 1;
+            $display("      FAIL  first window moved (x=%0d,y=%0d)", first_x, first_y);
+        end else $display("      pass  warm-up unchanged");
+
         //  summary 
         $display("\n==================================================");
         $display("  window/label checks : %0d    failures: %0d", checks, fails);
@@ -232,7 +249,7 @@ module tb_line_buffer;
         else                    $display("  RESULT: *** %0d + %0d FAILURES ***", fails, feed_fails);
         $display("==================================================\n");
 
-        if (checks < 70000) $fatal(1, "only %0d checks ran", checks);
+        if (checks < 190000) $fatal(1, "only %0d checks ran", checks);
         if (fails != 0 || feed_fails != 0) $fatal(1, "verification failed");
         $finish;
 

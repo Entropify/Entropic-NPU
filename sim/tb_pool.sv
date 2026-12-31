@@ -10,8 +10,8 @@
 //   * `rowbuff` indexed by x instead of x/2 (works for x=0,1 only)
 //   * groups sharing storage (g ignored)
 //   * g_out not aligned with the data it labels
-//   * W/2 depth wrong for the 22-wide conv2 map (last column overflows)
-//   * output count wrong (576 for 48x48, 121 for 22x22)
+//   * W/2 depth wrong for the 29-wide conv2 map (last column overflows)
+//   * output count wrong (961 for 62x62, 196 for 29x29)
 //
 // Run from the project root:
 //   $ verilator --binary --timing --trace -Wno-fatal --top-module tb_pool \
@@ -32,7 +32,7 @@ module tb_pool;
     logic [1:0] g_out;
     logic [7:0] out0, out1, out2, out3;
 
-    // second instance: conv2's shape (22 wide -> 11 pooled columns)
+    // second instance: conv2's shape (29 wide -> 14 pooled columns)
     logic       b_valid_in = 0;
     logic [1:0] b_g;
     logic [5:0] b_x, b_y;
@@ -42,7 +42,7 @@ module tb_pool;
 
     int checks = 0, fails = 0, pulses = 0, sweep_err = 0;
 
-    pool #(.W(48)) dut (
+    pool #(.W(62)) dut (
         .clk(clk), .rst(rst), .valid_in(valid_in),
         .g(g), .x(x), .y(y),
         .in0(in0), .in1(in1), .in2(in2), .in3(in3),
@@ -50,7 +50,7 @@ module tb_pool;
         .out0(out0), .out1(out1), .out2(out2), .out3(out3)
     );
 
-    pool #(.W(22)) dut22 (
+    pool #(.W(29)) dut22 (
         .clk(clk), .rst(rst), .valid_in(b_valid_in),
         .g(b_g), .x(b_x), .y(b_y),
         .in0(b_in0), .in1(8'd0), .in2(8'd0), .in3(8'd0),
@@ -85,7 +85,7 @@ module tb_pool;
         end
     endtask
 
-    // one beat on the 22-wide instance, lane 0 only
+    // one beat on the 29-wide instance, lane 0 only
     task send_b(input int xx, yy, input int v);
         begin
             b_g = 2'd0; b_x = xx[5:0]; b_y = yy[5:0]; b_in0 = v[7:0];
@@ -170,7 +170,7 @@ module tb_pool;
         $display("\n[1] reset");
         chk_flag(valid_out, 1'b0, "valid_out low");
         chk(out0, 0, "out0 zero");
-        chk_flag(b_valid_out, 1'b0, "22-wide instance also reset");
+        chk_flag(b_valid_out, 1'b0, "29-wide instance also reset");
 
         //  [2] even rows emit nothing 
         $display("\n[2] an upper row files, never emits");
@@ -263,15 +263,15 @@ module tb_pool;
         chk(out0, 200, "group 1 byte on the very next clock");
         chk2(g_out, 1, "labelled group 1");
 
-        //  [8] full 48x48 sweep 
+        //  [8] full 62x62 sweep 
         // value = x, so every pooled byte must equal its (odd) column number,
-        // which exercises all 24 rowbuff columns including x[5:1] = 23
-        $display("\n[8] 48x48 sweep: value = x, expect out = x, count 576");
+        // which exercises all 31 rowbuff columns including x[5:1] = 30
+        $display("\n[8] 62x62 sweep: value = x, expect out = x, count 961");
         rst = 1; tick(); rst = 0; tick();
         pulses   = 0;
         sweep_err = 0;
-        for (int yy = 0; yy < 48; yy++) begin
-            for (int xx = 0; xx < 48; xx++) begin
+        for (int yy = 0; yy < 62; yy++) begin
+            for (int xx = 0; xx < 62; xx++) begin
                 send(2'd0, xx, yy, xx);
                 if (valid_out) begin
                     if (out0 !== xx[7:0]) begin
@@ -283,15 +283,15 @@ module tb_pool;
             end
         end
         chk_int(sweep_err, 0, "every pooled byte equals its column");
-        chk_int(pulses, 24*24, "576 outputs from 2304 pixels");
+        chk_int(pulses, 31*31, "961 outputs from 3844 pixels");
 
-        //  [9] the 22-wide (conv2) shape 
-        $display("\n[9] W = 22 instance: 11x11 outputs, last column ok");
+        //  [9] the 29-wide (conv2) shape 
+        $display("\n[9] W = 29 instance: 14x14 outputs, last column ok");
         rst = 1; tick(); rst = 0; tick();
         pulses   = 0;
         sweep_err = 0;
-        for (int yy = 0; yy < 22; yy++) begin
-            for (int xx = 0; xx < 22; xx++) begin
+        for (int yy = 0; yy < 29; yy++) begin
+            for (int xx = 0; xx < 29; xx++) begin
                 send_b(xx, yy, xx);
                 if (b_valid_out) begin
                     pulses = pulses + 1;
@@ -299,8 +299,8 @@ module tb_pool;
                 end
             end
         end
-        chk_int(pulses, 11*11, "121 outputs from 484 pixels");
-        chk_int(sweep_err, 0, "22-wide map: all values correct");
+        chk_int(pulses, 14*14, "196 outputs from 841 pixels");
+        chk_int(sweep_err, 0, "29-wide map: all values correct");
 
         //  summary 
         $display("\n==================================================");

@@ -134,8 +134,8 @@ module model_loader (
 
     wire header_ranges_ok = (header_layers >= 8'd1) && (header_layers <= 8'd16) &&
                             (header_classes >= 8'd1) && (header_classes <= 8'd32) &&
-                            (header_in_w >= 16'd1) && (header_in_w <= 16'd50) &&
-                            (header_in_h >= 16'd1) && (header_in_h <= 16'd50) &&
+                            (header_in_w >= 16'd1) && (header_in_w <= 16'd64) &&
+                            (header_in_h >= 16'd1) && (header_in_h <= 16'd64) &&
                             (header_beats <= 16'd128) && (header_words <= 16'd64) &&
                             header_flags_ok;
 
@@ -356,7 +356,7 @@ module model_loader (
                                 bias_words_so_far <= 16'd0;
                                 previous_output_width <= header_in_w[7:0];
                                 previous_output_height <= header_in_h[7:0];
-                                previous_output_channels <= 8'd1;   //first layer is always one channel (the 50x50 greyscale)
+                                previous_output_channels <= 8'd1;   //first layer is always one channel (the greyscale input)
                                 n_layers <= header_layers;
                                 n_classes <= header_classes;
                                 state <= DESC;

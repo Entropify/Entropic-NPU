@@ -3,7 +3,7 @@
 `timescale 1ns/1ps
 
 
-module pool #(parameter int W = 48)
+module pool #(parameter int W = 62)
 
 (
     input wire logic clk,
@@ -43,6 +43,8 @@ logic [7:0] prev [0:3] [0:3];
 logic [7:0] rowbuff [0:3] [0:3] [0:(W/2) - 1];
 logic [7:0] out_q [0:3];
 
+localparam int IW = $clog2(W/2); //bits needed to index a half-row
+
 
 logic [7:0] din [0:3];
 
@@ -71,7 +73,7 @@ always_ff @(posedge clk) begin
 
             else if (!y[0]) begin
 
-                rowbuff[g][l][x[5:1]] <= max8(prev[g][l], din[l]);
+                rowbuff[g][l][x[IW:1]] <= max8(prev[g][l], din[l]);
 
                 //x index divided by 2 since pooling halves row length
 
@@ -108,7 +110,7 @@ always_ff @(posedge clk, posedge rst) begin
             int l;
             for (l = 0; l < 4; l++) begin
 
-                out_q[l] <= max8(rowbuff[g][l][x[5:1]], max8(prev[g][l], din[l]));
+                out_q[l] <= max8(rowbuff[g][l][x[IW:1]], max8(prev[g][l], din[l]));
 
             end
 

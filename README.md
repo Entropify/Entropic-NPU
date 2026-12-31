@@ -1,11 +1,11 @@
 # Entropic-NPU
 
-Hand-written RTL for a 50×50 CNN. Weights stream in over UART
+Hand-written RTL for a 64×64 CNN. Weights stream in over UART
 at runtime, so one bitstream runs any model that fits the format.
 
 ## Status
 
-**17 of 19 RTL files written. All 17 have testbenches — 113,189 checks passing. `npu_top` has its port list (stage 1); `basys3_top` is still empty.**
+**17 of 19 RTL files written. All 17 have testbenches — 262,402 checks passing. `npu_top` has its port list (stage 1); `basys3_top` is still empty.**
 
 ---
 
@@ -22,7 +22,7 @@ at runtime, so one bitstream runs any model that fits the format.
 ## Memory (5/5)
 
 - [x] `line_buffer.sv` — 3 rotating rows, 9 taps per clock, runtime width
-- [x] `featmap_bram.sv` — ping-pong feature-map store, 2 × 5,120 words
+- [x] `featmap_bram.sv` — ping-pong feature-map store, 2 × 8,192 words
 - [x] `weight_bram.sv` — 2 banks × 128 beats × 288 bits
 - [x] `desc_ram.sv` — 2 banks × 16 descriptors × 128 bits
 - [x] `bias_ram.sv` — 2 banks × 64 words × 128 bits
@@ -33,7 +33,7 @@ at runtime, so one bitstream runs any model that fits the format.
 - [x] `uart_tx.sv` — 8N1 transmitter, `busy` handshake
 - [x] `crc32.sv` — reflected CRC-32, one byte per clock
 - [x] `model_loader.sv` — frame parser + validation + atomic bank swap
-- [x] `img_loader.sv` — IMG1 frame parser, writes the 50×50 map into featmap bank 0
+- [x] `img_loader.sv` — IMG1 frame parser, writes the 64×64 map into featmap bank 0
 
 ## Top level (0 of 2 done, npu_top sketched)
 
@@ -47,13 +47,13 @@ at runtime, so one bitstream runs any model that fits the format.
 | frame | direction | layout | size |
 |---|---|---|---:|
 | model | host → chip | `AA 55` · 24-B header · 16-B descriptors · 36-B weight beats · 16-B bias words · `5A A5` | 1,708 B (digits) |
-| image | host → chip | `"IMG1"` · w:u16 · h:u16 · pixels (w·h) · crc32:u32 | 2,512 B (50×50) |
+| image | host → chip | `"IMG1"` · w:u16 · h:u16 · pixels (w·h) · crc32:u32 | 4,108 B (64×64) |
 | result | chip → host | `"RSLT"` · class · … | 20 B (planned, not built) |
 
 - **model** — CRC-32 over the 1,680 payload bytes; `model_loader` writes the *idle* bank and flips `bank`
   only after every check passes. Replies `OK\n` or `ERRn\n` (codes 1..9).
 - **image** — CRC-32 over the pixel bytes; `img_loader` writes `featmap_bram` bank 0, one word
-  `{24'd0, pixel}` per byte at address = pixel index (2,500 words out of the bank's 5,120), then pulses `img_done`.
+  `{24'd0, pixel}` per byte at address = pixel index (4,096 words out of the bank's 8,192), then pulses `img_done`.
   No UART reply — the result frame is the answer.
 - **both parsers share `uart_rx`** — `img_loader.busy` masks `model_loader.rx_valid` while an image
   frame is on the wire (a stray `AA 55` in the pixels would otherwise start a fake model frame).
@@ -70,6 +70,10 @@ Then repeat the image step for the next digit (no re-load).
 - `img_loader` is a separate block with its own `crc32` instance inside; `err` = 1 dims / 2 CRC /
   3 busy; `busy = state != IDLE`.
 - The image always lands in `featmap_bram` **bank 0**; `npu_top` resets its source bank to 0 on `start`.
+- Input size ceiling raised from 50×50 to **64×64**: `model_loader` accepts `in_w`/`in_h` ≤ 64, `img_loader`
+  `MAX_DIM` 64 with 13-bit pixel counters, `line_buffer` `WMAX` 64 with a 7-bit `W_run`, `pool` `W` 62,
+  `featmap_bram` `DEPTH` 8,192 words (16 BRAM36, 8 per bank). Convenient consequence: 64×64 → conv1 62×62 →
+  pool1 31×31 → conv2 29×29 → pool2 14×14.
 
 ---
 
@@ -86,8 +90,8 @@ Every module is simulated with Verilator 5.032
 | `pool` | `tb_pool` | 29 | pass |
 | `argmax` | `tb_argmax` | 25 | pass |
 | `gap` | `tb_gap` | 126 | pass |
-| `line_buffer` | `tb_line_buffer` | 71,046 + 1,920 | pass |
-| `featmap_bram` | `tb_featmap_bram` | 33,804 | pass |
+| `line_buffer` | `tb_line_buffer` | 192,456 + 4,992 | pass |
+| `featmap_bram` | `tb_featmap_bram` | 55,340 | pass |
 | `weight_bram` | `tb_weight_bram` | 547 | pass |
 | `uart_rx` | `tb_uart_rx` | 16 | pass |
 | `uart_tx` | `tb_uart_tx` | 17 | pass |
@@ -95,7 +99,7 @@ Every module is simulated with Verilator 5.032
 | `desc_ram` | `tb_desc_ram` | 51 | pass |
 | `bias_ram` | `tb_bias_ram` | 195 | pass |
 | `model_loader` | `tb_model_loader` | 194 | pass |
-| `img_loader` | `tb_img_loader` | 5,059 | pass |
+| `img_loader` | `tb_img_loader` | 8,254 | pass |
 
 All RTL modules are `-Wall` clean under `verilator --lint-only`.
 
@@ -117,7 +121,7 @@ All RTL modules are `-Wall` clean under `verilator --lint-only`.
 - [ ] Confirm RAM inference (`ram_style` attributes added, not yet checked)
 - [ ] `synth_design` on each module, then the whole design
 - [ ] Timing closure at 100 MHz
-- [ ] Resource check: expect ~10 BRAM36 for feature maps, 8 for weights
+- [ ] Resource check: expect 16 BRAM36 for feature maps (2 × 8,192 words at 32 b), 8 for weights
 
 ### Host / training side
 

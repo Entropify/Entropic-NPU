@@ -5,7 +5,7 @@
 
 module featmap_bram
 
-#(parameter int DEPTH = 5120)
+#(parameter int DEPTH = 8192)
 
 (
     input wire logic clk,
@@ -13,7 +13,7 @@ module featmap_bram
     //w
 
     input wire logic w_en,
-    input wire logic [13:0] w_addr, //bank 1 bit + 13 bit to address 5120 bytes
+    input wire logic [13:0] w_addr, //bank 1 bit + 13 bit word address (8192 words)
     input wire logic [31:0] w_data,
 
     //r

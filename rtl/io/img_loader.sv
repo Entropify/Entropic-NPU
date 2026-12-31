@@ -33,7 +33,7 @@
 //     while the NPU is inferring is dropped with err 3.
 
 module img_loader #(
-    parameter int MAX_DIM = 50
+    parameter int MAX_DIM = 64
 ) (
     input wire logic clk,
     input wire logic rst,
@@ -73,8 +73,8 @@ module img_loader #(
     logic [7:0] w_high;
     logic [7:0] h_low;
 
-    logic [11:0] pixel_index;
-    logic [11:0] pixel_total;
+    logic [12:0] pixel_index;
+    logic [12:0] pixel_total;
 
     logic [23:0] crc_received;
 
@@ -85,7 +85,7 @@ module img_loader #(
     wire dims_ok_now = (w_now != 16'd0) && (w_now <= 16'(MAX_DIM)) &&
                        (h_now != 16'd0) && (h_now <= 16'(MAX_DIM));
 
-    wire [11:0] pixels_now = w_now[5:0] * h_now[5:0];
+    wire [12:0] pixels_now = 13'(w_now[6:0] * h_now[6:0]);
 
     // its own crc block — only this loader uses it
     logic crc_init;
@@ -116,8 +116,8 @@ module img_loader #(
             w_low <= 8'd0;
             w_high <= 8'd0;
             h_low <= 8'd0;
-            pixel_index <= 12'd0;
-            pixel_total <= 12'd0;
+            pixel_index <= 13'd0;
+            pixel_total <= 13'd0;
             crc_received <= 24'd0;
             w_en <= 1'b0;
             w_addr <= 14'd0;
@@ -199,7 +199,7 @@ module img_loader #(
                     H_HIGH: begin
 
                         if (dims_ok_now) begin
-                            pixel_index <= 12'd0;
+                            pixel_index <= 13'd0;
                             pixel_total <= pixels_now;
                             state <= PIXELS;
                         end else begin
@@ -212,13 +212,13 @@ module img_loader #(
                     PIXELS: begin
 
                         w_en <= 1'b1;
-                        w_addr <= {2'b00, pixel_index};
+                        w_addr <= {1'b0, pixel_index};
                         w_data <= {24'd0, rx_data};
 
-                        if (pixel_index + 12'd1 == pixel_total) begin
+                        if (pixel_index + 13'd1 == pixel_total) begin
                             state <= CRC_0;
                         end else begin
-                            pixel_index <= pixel_index + 12'd1;
+                            pixel_index <= pixel_index + 13'd1;
                         end
 
                     end

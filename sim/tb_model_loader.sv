@@ -575,9 +575,9 @@ module tb_model_loader;
         check_writes(1, 1, 1, "crc-failed frame still wrote its data");
 
         // ------------------------------------------------------------------
-        $display("[8] header out of range (in_w = 51) -> ERR5");
+        $display("[8] header out of range (in_w = 65) -> ERR5");
         build_good_frame();
-        frame[2 + 8] = 8'd51;
+        frame[2 + 8] = 8'd65;
         clear_captures();
         send_frame(26);
         expect_reply("ERR5\n", "in_w range");

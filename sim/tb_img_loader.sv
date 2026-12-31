@@ -15,7 +15,7 @@
 //   * little-endian order of w, h and the 32-bit CRC
 //   * the CRC covering the pixel bytes only
 //   * the write address = arrival order, bank bit 0
-//   * dims of 0 and 51 refused with err 1 (and no write)
+//   * dims of 0 and 65 refused with err 1 (and no write)
 //   * a bad CRC must NOT pulse img_done (err 2)
 //   * infer_busy at the last magic byte -> err 3
 //   * resync: garbage, and a doubled 'I' (IIMG1)
@@ -24,10 +24,11 @@
 // Sections
 //   [1] reset state
 //   [2] good 4x3 frame: 12 writes, addresses 0..11, zero-extended data
-//   [3] good 50x50 frame: 2,500 writes, addresses 0..2,499
+//   [3] good 64x64 frame: 4,096 writes, addresses 0..4,095
 //   [4] CRC mismatch -> err 2, no img_done, writes happened
 //   [5] w = 0  -> err 1, no writes
-//   [6] w = 51 -> err 1, no writes
+//   [6] w = 65 -> err 1, no writes
+//   [6b] w = 64 (the ceiling) accepted
 //   [7] infer_busy at the last magic byte -> err 3
 //   [8] resync: garbage before the frame; doubled 'I' (IIMG1)
 //   [9] truncated frame: no img_done, busy stays high until reset
@@ -35,7 +36,7 @@
 
 module tb_img_loader;
 
-    localparam int FRAME_MAX = 2600;
+    localparam int FRAME_MAX = 4200;
 
     logic clk = 1'b0;
     logic rst = 1'b1;
@@ -263,24 +264,24 @@ module tb_img_loader;
         end
 
         // ------------------------------------------------------------------
-        $display("[3] good 50x50 frame: 2500 writes, addr 0..2499");
-        build_frame(50, 50);
+        $display("[3] good 64x64 frame: 4096 writes, addr 0..4095");
+        build_frame(64, 64);
         clear_captures();
         send_frame(0, frame_len);
         wait_clk(3);
-        check_int(n_writes, 2500, "50x50 writes");
-        check_int(n_done, 1, "50x50 img_done pulse");
-        check_err(4'd0, "50x50 err");
+        check_int(n_writes, 4096, "64x64 writes");
+        check_int(n_done, 1, "64x64 img_done pulse");
+        check_err(4'd0, "64x64 err");
 
-        if (addrs.size() == 2500) begin
-            for (int i = 0; i < 2500; i++) begin
+        if (addrs.size() == 4096) begin
+            for (int i = 0; i < 4096; i++) begin
                 checks++;
                 if (addrs[i] !== 14'(i)) begin
                     fails++;
                     $display("  FAIL addr[%0d] = %0d, wanted %0d", i, addrs[i], i);
                 end
             end
-            for (int i = 0; i < 2500; i++) begin
+            for (int i = 0; i < 4096; i++) begin
                 checks++;
                 if (wdatas[i] !== {24'd0, frame[8 + i]}) begin
                     fails++;
@@ -320,21 +321,31 @@ module tb_img_loader;
         check_int(n_done, 0, "w=0 no img_done");
 
         // ------------------------------------------------------------------
-        $display("[6] w = 51 -> err 1, no writes");
+        $display("[6] w = 65 -> err 1, no writes");
         clear_captures();
         send_raw(8'h49);
         send_raw(8'h4D);
         send_raw(8'h47);
         send_raw(8'h31);
-        send_raw(8'h33);
-        send_raw(8'h00);                 // w = 51
+        send_raw(8'h41);
+        send_raw(8'h00);                 // w = 65
         send_raw(8'h03);
         send_raw(8'h00);                 // h = 3
         rx_valid = 1'b0;
         wait_clk(2);
-        check_err(4'd1, "w=51 err");
-        check_int(n_writes, 0, "w=51 no writes");
-        check_int(n_done, 0, "w=51 no img_done");
+        check_err(4'd1, "w=65 err");
+        check_int(n_writes, 0, "w=65 no writes");
+        check_int(n_done, 0, "w=65 no img_done");
+
+        // ------------------------------------------------------------------
+        $display("[6b] w = 64 (the ceiling) is accepted: 64x3 -> 192 writes");
+        build_frame(64, 3);
+        clear_captures();
+        send_frame(0, frame_len);
+        wait_clk(3);
+        check_int(n_writes, 192, "64x3 writes");
+        check_int(n_done, 1, "64x3 img_done pulse");
+        check_err(4'd0, "64x3 err");
 
         // ------------------------------------------------------------------
         $display("[7] infer_busy at the last magic byte -> err 3");
@@ -393,7 +404,7 @@ module tb_img_loader;
         $display("");
         $display("checks: %0d   failures: %0d", checks, fails);
 
-        if (checks < 5050) $fatal(1, "only %0d checks ran", checks);
+        if (checks < 8250) $fatal(1, "only %0d checks ran", checks);
         if (fails != 0)    $fatal(1, "%0d failures", fails);
 
         $display("RESULT: ALL PASS");
