@@ -1,11 +1,10 @@
 # Entropic-NPU
 
-Hand-written RTL for a 64×64 CNN. Weights stream in over UART
-at runtime, so one bitstream runs any model that fits the format.
+CNN NPU wutg weights streamed in over UART at runtime, allowing one bitstream to run any model that fits the format.
 
 ## Status
 
-**17 of 19 RTL files written. All 17 have testbenches — 262,402 checks passing. `npu_top` has its port list (stage 1); `basys3_top` is still empty.**
+**17 of 19 RTL files written with 17 have testbenches. `npu_top` has its port list (stage 1); `basys3_top` is still empty.**
 
 ---
 
