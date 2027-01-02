@@ -14,8 +14,8 @@
 //   * err not raised for n_classes > max_classes
 //   * err not raised when last_in arrives on the wrong group
 //
-// NOTE: g is [1:0] today, so only 16 classes are reachable (slot 15). Once g
-// becomes [2:0] for the 26-class letter model, add a 7-beat 26-class case.
+// NOTE: g is [2:0], so 32 classes (8 groups) are reachable; case [12] exercises
+// 26 classes across 7 groups.
 //
 // Run from the project root:
 //   $ verilator --binary --timing --trace -Wno-fatal --top-module tb_argmax \
@@ -29,7 +29,7 @@
 module tb_argmax;
 
     logic clk = 0, rst = 1, valid_in = 0, last_in = 0;
-    logic [1:0] g;
+    logic [2:0] g;
     logic [5:0] n_classes;
 
     logic signed [31:0] logit0, logit1, logit2, logit3;
@@ -58,7 +58,7 @@ module tb_argmax;
     task tick(); begin @(posedge clk); #1; end endtask
 
     // one beat: four logits, four biases, and the "this is the last group" flag
-    task send(input logic [1:0] gg, input int v0, v1, v2, v3,
+    task send(input logic [2:0] gg, input int v0, v1, v2, v3,
               input int b0, b1, b2, b3, input logic last);
         begin
             g = gg;
@@ -71,14 +71,14 @@ module tb_argmax;
     endtask
 
     // same, with all biases zero
-    task send0(input logic [1:0] gg, input int v0, v1, v2, v3, input logic last);
+    task send0(input logic [2:0] gg, input int v0, v1, v2, v3, input logic last);
         begin
             send(gg, v0, v1, v2, v3, 0, 0, 0, 0, last);
         end
     endtask
 
     // wait for the answer, capture it, let valid_out fall
-    task wait_out();
+    task automatic wait_out();   // automatic: guard must reset each call
         int guard = 0;
         begin
             got_ok = 1'b0;
@@ -242,6 +242,34 @@ module tb_argmax;
         repeat(8) tick();
         chk_flag(err, 1'b1, "err raised for a group-count mismatch");
         chk_flag(valid_out, 1'b0, "no answer emitted");
+
+        // ---------------- [12] 26 classes across 7 groups ----------------
+        $display("\n[12] 26 classes, 7 groups, max in slot 25, junk masked");
+        do_reset();
+        n_classes = 6'd26;
+        send0(3'd0, 1,  2,  3,  4,  1'b0);
+        send0(3'd1, 5,  6,  7,  8,  1'b0);
+        send0(3'd2, 9, 10, 11, 12,  1'b0);
+        send0(3'd3, 13, 14, 15, 16, 1'b0);
+        send0(3'd4, 17, 18, 19, 20, 1'b0);
+        send0(3'd5, 21, 22, 23, 24, 1'b0);
+        send0(3'd6, 25, 900, 5000, 6000, 1'b1);   // slots 24,25 real; 26,27 junk
+        wait_out();
+        chk_cls(25, "g=6 lane 1 is class 25");
+        chk_val(900, "value 900");
+        chk_flag(err, 1'b0, "no err for a well-formed 26-class run");
+
+        // 26 classes, max in the first slot
+        send0(3'd0, 999, 2, 3, 4, 1'b0);
+        send0(3'd1, 5, 6, 7, 8, 1'b0);
+        send0(3'd2, 9, 10, 11, 12, 1'b0);
+        send0(3'd3, 13, 14, 15, 16, 1'b0);
+        send0(3'd4, 17, 18, 19, 20, 1'b0);
+        send0(3'd5, 21, 22, 23, 24, 1'b0);
+        send0(3'd6, 25, 26, 27, 28, 1'b1);
+        wait_out();
+        chk_cls(0, "26-class run: class 0 wins");
+        chk_val(999, "value 999");
 
         // ---------------- summary ----------------
         $display("\n==================================================");

@@ -4,7 +4,7 @@ CNN NPU with weights streamed in over UART at runtime, allowing one bitstream to
 
 ## Status
 
-**17 of 19 RTL files written with 17 have testbenches. `npu_top` has its port list (stage 1); `basys3_top` is still empty.**
+**17 of 19 RTL files written with 17 have testbenches. `npu_top` is mid-write (walk + pool + gap + fc jobs done, conv next, no full top bench yet); `basys3_top` is still empty.**
 
 ---
 
@@ -16,7 +16,7 @@ CNN NPU with weights streamed in over UART at runtime, allowing one bitstream to
 - [x] `requant.sv` — bias → shift → round → clamp (**this is also the ReLU**)
 - [x] `pool.sv` — 2×2 max pool, group tag `g_out`
 - [x] `gap.sv` — 16-channel global average pool, `>>7`, saturate
-- [x] `argmax.sv` — 3-state FSM, bias adder, 32 class slots
+- [x] `argmax.sv` — 3-state FSM, bias adder, 32 class slots (`g` is 3 bits, 26 classes tested)
 
 ## Memory (5/5)
 
@@ -34,9 +34,9 @@ CNN NPU with weights streamed in over UART at runtime, allowing one bitstream to
 - [x] `model_loader.sv` — frame parser + validation + atomic bank swap
 - [x] `img_loader.sv` — IMG1 frame parser, writes the 64×64 map into featmap bank 0
 
-## Top level (0 of 2 done, npu_top sketched)
+## Top level (0 of 2 done, npu_top partially written)
 
-- [ ] `npu_top.sv` — descriptor sequencer (port list only, logic next)
+- [ ] `npu_top.sv` — descriptor sequencer; walk + pool + gap + fc jobs done, conv still a stub
 - [ ] `basys3_top.sv` — pins, PLL, 7-seg (empty file)
 
 ---
@@ -87,7 +87,7 @@ Every module is simulated with Verilator 5.032
 | `pe_array` | `tb_pe_array` | 77 | pass |
 | `requant` | `tb_requant` | 40 | pass |
 | `pool` | `tb_pool` | 29 | pass |
-| `argmax` | `tb_argmax` | 25 | pass |
+| `argmax` | `tb_argmax` | 30 | pass |
 | `gap` | `tb_gap` | 126 | pass |
 | `line_buffer` | `tb_line_buffer` | 192,456 + 4,992 | pass |
 | `featmap_bram` | `tb_featmap_bram` | 55,340 | pass |

@@ -12,7 +12,7 @@ module argmax
     input wire logic rst,
 
     input wire logic valid_in,
-    input wire logic [1:0] g,
+    input wire logic [2:0] g,
     input wire logic last_in,
     input wire logic [5:0] n_classes,
 
